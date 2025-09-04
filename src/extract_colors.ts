@@ -12,39 +12,58 @@ export async function extractColors(
 ): Promise<[string, number][]> {
   // Decode the image using ImageScript
   const image = await Image.decode(imageData);
-  
+
   // Get image dimensions
   const width = image.width;
   const height = image.height;
   const totalPixels = width * height;
-  
+
   // Create a map to track color frequencies
-  const colorMap: Map<number, number> = new Map();
-  
-  // Process each pixel and count colors
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      // Get RGBA value of the pixel (format depends on ImageScript's API)
-      const rgba = image.getRGBAAt(x, y);
-      
-      // Use only RGB part as the key (ignore alpha if fully transparent)
-      if ((rgba & 0xFF) === 0) continue; // Skip fully transparent pixels
-      
-      const rgbKey = rgba >>> 8; // Remove alpha channel for counting
-      
-      // Update frequency count
-      colorMap.set(rgbKey, (colorMap.get(rgbKey) || 0) + 1);
+  const colorMap: Map<string, number> = new Map();
+
+  // Process each pixel in the image
+  // Note: ImageScript uses 1-based indexing for coordinates
+  for (let y = 1; y <= height; y++) {
+    for (let x = 1; x <= width; x++) {
+      try {
+        // Get color at current pixel position
+        const color = image.getPixelAt(x, y);
+
+        // Skip fully transparent pixels if alpha channel exists
+        const alpha = (color >> 24) & 0xFF;
+        if (alpha === 0) continue;
+
+        // Extract RGB components
+        const r = (color >> 16) & 0xFF;
+        const g = (color >> 8) & 0xFF;
+        const b = color & 0xFF;
+
+        // Create hex color string
+        const hexColor = '#' +
+          r.toString(16).padStart(2, '0') +
+          g.toString(16).padStart(2, '0') +
+          b.toString(16).padStart(2, '0');
+
+        // Count occurrences
+        colorMap.set(hexColor.toLowerCase(), (colorMap.get(hexColor.toLowerCase()) || 0) + 1);
+      } catch (e) {
+        // If pixel access fails for any reason, throw an error
+        throw new Error(`Failed to access pixel at (${x},${y}): ${e.message}`);
+      }
     }
   }
-  
+
+  if (colorMap.size === 0) {
+    throw new Error("Failed to extract colors from image");
+  }
+
   // Convert to array, sort by frequency, and take top 'limit' colors
   const sortedColors = [...colorMap.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit);
-  
-  // Convert to [hex, percentage] format
-  return sortedColors.map(([rgb, count]): [string, number] => {
-    const hex = '#' + rgb.toString(16).padStart(6, '0');
+
+  // Format as [hex, percentage]
+  return sortedColors.map(([hex, count]): [string, number] => {
     const percentage = (count / totalPixels) * 100;
     return [hex, parseFloat(percentage.toFixed(2))];
   });
