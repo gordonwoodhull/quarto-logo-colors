@@ -29,14 +29,14 @@ export async function extractColors(
         // Get color at current pixel position
         const color = image.getPixelAt(x, y);
 
-        // Skip fully transparent pixels if alpha channel exists
-        const alpha = (color >> 24) & 0xFF;
-        if (alpha === 0) continue;
-
-        // Extract RGB components
-        const r = (color >> 16) & 0xFF;
-        const g = (color >> 8) & 0xFF;
-        const b = color & 0xFF;
+        // Extract RGBA components (ImageScript uses RGBA format)
+        const r = (color >> 24) & 0xFF;
+        const g = (color >> 16) & 0xFF;
+        const b = (color >> 8) & 0xFF;
+        const a = color & 0xFF;
+        
+        // Skip fully transparent pixels
+        if (a === 0) continue;
 
         // Create hex color string
         const hexColor = '#' +
