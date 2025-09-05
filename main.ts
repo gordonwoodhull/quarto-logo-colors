@@ -13,19 +13,22 @@ function printUsage(): void {
   Extract the most common colors from a PNG image and output in CSV format.
   
   Options:
-    --limit=<number>    Number of colors to extract (default: 10)
-    --stdout            Output to console instead of file
-    --output=<path>     Specify custom output path (default: <basename>.csv)
-    --debug             Print debug information
-    --help, -h          Show this help message
+    --percent-limit=<num>  Include colors until percentage falls below threshold (default: 0.02)
+                           This is the default approach
+    --limit=<number>       Number of colors to extract (used when --percent-limit=0)
+    --stdout               Output to console instead of file
+    --output=<path>        Specify custom output path (default: <basename>.csv)
+    --debug                Print debug information
+    --help, -h             Show this help message
   
   Output format:
     #rrggbb,percentage
   
   Examples:
-    quarto run main.ts logo.png                # Creates logo.csv
-    quarto run main.ts --limit=50 logo.png     # Extract up to 50 colors
-    quarto run main.ts --stdout logo.png       # Outputs to console
+    quarto run main.ts logo.png                     # Creates logo.csv with colors >= 0.02%
+    quarto run main.ts --percent-limit=1 logo.png   # Extract colors with at least 1% coverage
+    quarto run main.ts --percent-limit=0 --limit=50 logo.png  # Extract exactly 50 colors
+    quarto run main.ts --stdout logo.png            # Outputs to console
   `);
 }
 
@@ -44,6 +47,8 @@ async function main(): Promise<void> {
   
   // Parse options
   let limit = 10;
+  let percentLimit = 0.02;
+  let usePercentLimit = true;  // Make percent-limit the default approach
   let useStdout = false;
   let customOutput = '';
   let debug = false;
@@ -61,6 +66,15 @@ async function main(): Promise<void> {
           limit = limitValue;
         } else {
           console.error('Error: --limit must be a positive number');
+          Deno.exit(1);
+        }
+      } else if (arg.startsWith('--percent-limit=')) {
+        const percentValue = parseFloat(arg.split('=')[1]);
+        if (!isNaN(percentValue) && percentValue >= 0) {
+          percentLimit = percentValue;
+          usePercentLimit = percentValue > 0;  // Disable percent limit if set to 0
+        } else {
+          console.error('Error: --percent-limit must be a non-negative number');
           Deno.exit(1);
         }
       } else if (arg === '--stdout') {
@@ -94,6 +108,8 @@ async function main(): Promise<void> {
     console.log('Debug info:');
     console.log(`  Image path: ${imagePath}`);
     console.log(`  Limit: ${limit}`);
+    console.log(`  Using percent limit: ${usePercentLimit}`);
+    console.log(`  Percent limit: ${percentLimit}`);
     console.log(`  Output to stdout: ${useStdout}`);
     console.log(`  Custom output path: ${customOutput || '(none)'}`);
   }
@@ -103,7 +119,7 @@ async function main(): Promise<void> {
     const imageData = await Deno.readFile(imagePath);
     
     // Extract colors
-    const colors = await extractColors(imageData, limit);
+    const colors = await extractColors(imageData, limit, percentLimit, usePercentLimit);
     
     // Format results as CSV
     const csvContent = colors.map(([hex, percentage]) => `${hex},${percentage}`).join('\n');

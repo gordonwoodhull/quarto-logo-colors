@@ -4,11 +4,15 @@ import { Image } from "../deps.ts";
  * Extracts the most common colors from a PNG image
  * @param imageData The raw image data buffer
  * @param limit The maximum number of colors to extract (default: 10)
+ * @param percentLimit The percentage threshold for colors (default: 0)
+ * @param usePercentLimit Whether to use percentage threshold instead of count limit
  * @returns Array of [hexColor, percentage] tuples
  */
 export async function extractColors(
   imageData: Uint8Array,
-  limit = 10
+  limit = 10,
+  percentLimit = 0,
+  usePercentLimit = false
 ): Promise<[string, number][]> {
   // Decode the image using ImageScript
   const image = await Image.decode(imageData);
@@ -57,14 +61,36 @@ export async function extractColors(
     throw new Error("Failed to extract colors from image");
   }
 
-  // Convert to array, sort by frequency, and take top 'limit' colors
-  const sortedColors = [...colorMap.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit);
-
-  // Format as [hex, percentage]
-  return sortedColors.map(([hex, count]): [string, number] => {
+  // Convert to array and sort by frequency (descending)
+  const allSortedColors = [...colorMap.entries()]
+    .sort((a, b) => b[1] - a[1]);
+    
+  // Map to [hex, percentage] format with calculated percentages
+  const colorsWithPercentages = allSortedColors.map(([hex, count]): [string, number, number] => {
     const percentage = (count / totalPixels) * 100;
-    return [hex, parseFloat(percentage.toFixed(2))];
+    return [hex, parseFloat(percentage.toFixed(2)), count];
   });
+  
+  // Filter colors based on either percentage limit or count limit
+  let resultColors: [string, number][] = [];
+  
+  if (usePercentLimit && percentLimit > 0) {
+    // Use percentage threshold
+    for (const [hex, percentage, count] of colorsWithPercentages) {
+      // Only include colors with percentage >= threshold
+      if (percentage >= percentLimit) {
+        resultColors.push([hex, percentage]);
+      } else {
+        // Stop once we encounter a color below the threshold
+        break;
+      }
+    }
+  } else {
+    // Use count limit (default behavior)
+    resultColors = colorsWithPercentages
+      .slice(0, limit)
+      .map(([hex, percentage]) => [hex, percentage]);
+  }
+  
+  return resultColors;
 }
