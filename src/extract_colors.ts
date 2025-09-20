@@ -24,12 +24,13 @@ export interface ColorExtractionResult {
 }
 
 export interface ExtractionOptions {
-  method: "silhouette" | "elbow";
+  method: "silhouette" | "elbow" | "manual";
   minClusters: number;
   maxClusters: number;
   iterations: number;
   tolerance: number;
   sampling: number;
+  clusterCount?: number; // Used only when method is "manual"
 }
 
 /**
@@ -178,7 +179,8 @@ export async function extractColors(
     options.maxClusters,
     options.method,
     options.iterations,
-    options.tolerance
+    options.tolerance,
+    options.clusterCount  // Pass the manual cluster count if available
   );
 
   // Run k-means with the optimal cluster count
@@ -237,7 +239,15 @@ export async function extractColors(
       // Find indices of 2 furthest pixels
       for (let j = 0; j < 2; j++) {
         if (distances.length > 0) {
-          const maxIndex = distances.indexOf(Math.max(...distances));
+          // Find max value iteratively to avoid stack overflow with large arrays
+          let maxVal = -Infinity;
+          let maxIndex = -1;
+          for (let k = 0; k < distances.length; k++) {
+            if (distances[k] > maxVal) {
+              maxVal = distances[k];
+              maxIndex = k;
+            }
+          }
           extremeIndices.push(maxIndex);
           distances[maxIndex] = -1; // Mark as processed
         }
@@ -303,10 +313,16 @@ async function findOptimalClusters(
   data: number[][],
   minK: number,
   maxK: number,
-  method: "silhouette" | "elbow",
+  method: "silhouette" | "elbow" | "manual",
   iterations: number,
-  tolerance: number
+  tolerance: number,
+  manualClusterCount?: number
 ): Promise<{ k: number; scores: number[] }> {
+  // For manual mode, just return the specified cluster count
+  if (method === "manual" && manualClusterCount !== undefined) {
+    return { k: manualClusterCount, scores: [1.0] };
+  }
+
   const scores: number[] = [];
   const kValues = Array.from({ length: maxK - minK + 1 }, (_, i) => i + minK);
 

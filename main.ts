@@ -13,7 +13,8 @@ function printUsage(): void {
   Extract the dominant colors from a PNG image using k-means clustering.
 
   Options:
-    --method=<string>     Cluster detection method: "silhouette" or "elbow" (default: "silhouette")
+    --method=<string>     Cluster detection method: "silhouette", "elbow", or "manual:N" where N is
+                           the exact number of clusters to use (default: "silhouette")
     --min-clusters=<n>    Minimum number of clusters to consider (default: 2)
     --max-clusters=<n>    Maximum number of clusters to consider (default: 8)
     --iterations=<n>      Maximum k-means iterations (default: 100)
@@ -35,6 +36,7 @@ function printUsage(): void {
   Examples:
     quarto run main.ts logo.png                    # Creates logo.json using silhouette method
     quarto run main.ts --method=elbow logo.png     # Use elbow method for cluster detection
+    quarto run main.ts --method=manual:6 logo.png  # Use exactly 6 clusters
     quarto run main.ts --min-clusters=3 logo.png   # Set minimum cluster count
     quarto run main.ts --stdout logo.png           # Output JSON to console
   `);
@@ -76,11 +78,22 @@ async function main(): Promise<void> {
     // Handle options
     if (arg.startsWith('--')) {
       if (arg.startsWith('--method=')) {
-        const method = arg.split('=')[1].toLowerCase();
-        if (method === 'silhouette' || method === 'elbow') {
-          options.method = method as "silhouette" | "elbow";
+        const methodArg = arg.split('=')[1].toLowerCase();
+
+        // Check for manual:N format
+        if (methodArg.startsWith('manual:')) {
+          const clusterCount = parseInt(methodArg.split(':')[1]);
+          if (!isNaN(clusterCount) && clusterCount >= 2) {
+            options.method = "manual";
+            options.clusterCount = clusterCount;
+          } else {
+            console.error('Error: --method=manual:N requires N to be a number >= 2');
+            Deno.exit(1);
+          }
+        } else if (methodArg === 'silhouette' || methodArg === 'elbow') {
+          options.method = methodArg as "silhouette" | "elbow";
         } else {
-          console.error('Error: --method must be either "silhouette" or "elbow"');
+          console.error('Error: --method must be "silhouette", "elbow", or "manual:N"');
           Deno.exit(1);
         }
       } else if (arg.startsWith('--min-clusters=')) {
