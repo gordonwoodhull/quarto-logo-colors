@@ -164,3 +164,36 @@ Small watermarks (such as the Gemini watermarks seen in multiple test images), i
 - The extreme colors in each cluster provide valuable insight into color variations
 
 These observations highlight both the strengths of k-means clustering for color extraction and its limitations compared to human perception, particularly when dealing with small but visually significant color elements.
+
+## 6. Innova Pharma Tech (innova-pharma-tech.png)
+
+![Innova Pharma Tech Logo](/Users/gordon/src/quarto-logo-colors/test/innova-pharma-tech.png)
+
+### Human Perception
+When looking at this image, I perceive:
+- A white background (dominant)
+- A DNA double helix structure with blue and green strands
+- A blue microscope
+- A circular grey border
+- Green leaves surrounding the circular border
+
+### Tool Results
+With the silhouette method, the tool identified 3 clusters:
+1. **White** (#fdfdfd): 93.88%
+2. **Kashmir Blue** (#3b668d): 4.34%
+3. **Sushi Green** (#77a73b): 1.78%
+
+Notably, the grey circular border was not detected as a separate cluster with the silhouette method.
+
+When using manual clustering with 4 clusters, the tool successfully identified the grey:
+1. **White** (#fefefe): 92.97%
+2. **Venice Blue** (#235e8b): 3.63%
+3. **Sushi Green** (#77a73b): 1.77%
+4. **Gray Chateau** (#9ea5a8): 1.63%
+
+### Analysis
+This image highlights an interesting limitation in the silhouette method's cluster selection. Despite the grey representing 1.63% of pixels (very close to the green's 1.77%), the silhouette method chose to merge it with another cluster rather than identifying it separately.
+
+This reveals that even when two colors represent similar pixel percentages, the algorithm might prioritize one over the other based on factors like color distance in Lab space or cluster cohesion. Human perception easily identifies the grey circular border as a distinct and important design element, but the algorithm requires manual intervention (specifying 4 clusters) to separate it.
+
+The case demonstrates the value of the manual clustering option for ensuring that all visually significant colors are captured, even when the automatic methods don't prioritize them.
